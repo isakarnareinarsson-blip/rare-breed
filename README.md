@@ -5,8 +5,10 @@ Animal trivia where the **rarest correct answer wins**. Name an animal that fits
 Play: https://isakarnareinarsson-blip.github.io/rare-breed/
 
 - **Daily challenge:** five questions, the same for everyone, one attempt, with a leaderboard
-- **Free play:** as many questions as you like
+- **Team round:** ten questions on one phone, with your best score saved on that phone
+- Answers count in English or Danish
 - Two wrong guesses and the animal gets away, but you still see the rarest and most-picked answers
+- **That should count:** saves a guess you think is right so it can be checked, and gives the try back, once per question
 
 ## Run it on your computer
 ```bash

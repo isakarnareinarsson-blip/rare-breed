@@ -259,6 +259,7 @@ main {
 }
 
 .link-btn {
+  min-height: 2.75rem;
   padding: 0.25rem 0;
   border: 0;
   background: none;
@@ -316,6 +317,26 @@ main {
   width: 1.8rem;
   height: 0.3rem;
   border-radius: 999px;
+}
+
+/* "That should count", after a wrong guess */
+
+.appeal__hint {
+  max-width: 34rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.appeal__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.appeal__buttons .btn {
+  flex: 1 1 11rem;
 }
 
 /* ---------- Result ---------- */
@@ -625,6 +646,39 @@ main {
   align-items: center;
   gap: 1rem 1.5rem;
   margin-top: 2rem;
+}
+
+/* ---------- End of a team round ---------- */
+
+.recap {
+  margin-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.recap li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.recap__prompt {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.recap__answer {
+  font-weight: 600;
+}
+
+.recap__points {
+  color: var(--accent);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Footnote ---------- */

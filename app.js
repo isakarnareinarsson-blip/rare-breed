@@ -8,6 +8,8 @@ const SUPABASE_URL = 'https://jyyzhvyblfpovyxzsqgi.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_cKLNSIwyWlMJ1t3iAhu4IQ_ixoxQHij';
 
 const MAX_WRONG_GUESSES = 2;    // second wrong guess on a question = it gets away
+const ROUND_LENGTH = 10;
+const RECENT_LENGTH = 15;       // questions this phone tries not to repeat in the next round
 const JACKPOT_LABEL = 'Unicorn';
 // ──────────────────────────────────────────────────────────────────
 
@@ -16,7 +18,7 @@ const JACKPOT_LABEL = 'Unicorn';
 
   const $ = (id) => document.getElementById(id);
 
-  const views = ['loading', 'start', 'error', 'question', 'result', 'leaderboard'];
+  const views = ['loading', 'start', 'error', 'question', 'result', 'leaderboard', 'round'];
   const el = {
     home: $('home-btn'),
     scoreboard: $('scoreboard'),
@@ -27,7 +29,8 @@ const JACKPOT_LABEL = 'Unicorn';
     dailyStart: $('daily-start'),
     startFeedback: $('start-feedback'),
     leaderboardLink: $('leaderboard-link'),
-    freeStart: $('free-start'),
+    roundStart: $('round-start'),
+    roundFeedback: $('round-feedback'),
     errorTitle: $('error-title'),
     errorBody: $('error-body'),
     errorRetry: $('error-retry'),
@@ -37,6 +40,10 @@ const JACKPOT_LABEL = 'Unicorn';
     submit: $('guess-submit'),
     feedback: $('feedback'),
     skip: $('skip-btn'),
+    appeal: $('appeal'),
+    appealHint: $('appeal-hint'),
+    flag: $('flag-btn'),
+    reveal: $('reveal-btn'),
     resultPrompt: $('result-prompt'),
     resultCard: $('result-card'),
     resultJackpot: $('result-jackpot'),
@@ -53,19 +60,25 @@ const JACKPOT_LABEL = 'Unicorn';
     boardTitle: $('board-title'),
     boardLine: $('board-line'),
     board: $('board'),
-    boardFree: $('board-free'),
+    boardRound: $('board-round'),
     boardRefresh: $('board-refresh'),
+    roundTitle: $('round-title'),
+    roundLine: $('round-line'),
+    recap: $('recap'),
+    roundAgain: $('round-again'),
+    roundHome: $('round-home'),
     jackpotName: $('jackpot-name'),
   };
 
   const state = {
-    mode: null,          // 'daily' | 'free'
+    mode: null,          // 'daily' | 'round'
     pool: [],            // every active question { id, prompt }
-    dailyIds: [],        // today's five, kept out of free play
-    questions: [],       // the questions being played
+    dailyIds: [],        // today's five, kept out of team rounds
+    // The questions being played: { id, prompt, wrong, flagged, last_wrong, done, answer, points }.
+    // flagged = "That should count" has been used on it.
+    questions: [],
     index: 0,
     score: 0,
-    wrong: 0,
     busy: false,
     username: '',
   };
@@ -153,15 +166,19 @@ const JACKPOT_LABEL = 'Unicorn';
     return state.questions[state.index];
   }
 
-  function isLastDailyQuestion() {
-    return state.mode === 'daily' && !state.questions.some((q, i) => i > state.index && !q.done);
+  function isLastQuestion() {
+    return !state.questions.some((q, i) => i > state.index && !q.done);
+  }
+
+  // False once the player has left the question, for example while an answer was on its way.
+  function isStillOn(question) {
+    return state.mode !== null && question === currentQuestion() && !$('view-question').hidden;
   }
 
   function updateScoreboard() {
     el.scoreboard.hidden = false;
-    el.progress.textContent = state.mode === 'daily'
-      ? `Daily: question ${state.index + 1} of ${state.questions.length}`
-      : 'Free play';
+    const place = `uestion ${state.index + 1} of ${state.questions.length}`;
+    el.progress.textContent = state.mode === 'daily' ? 'Daily: q' + place : 'Q' + place;
     el.totalScore.textContent = state.score;
   }
 
@@ -169,6 +186,8 @@ const JACKPOT_LABEL = 'Unicorn';
     state.busy = busy;
     el.submit.disabled = busy;
     el.skip.disabled = busy;
+    el.flag.disabled = busy;
+    el.reveal.disabled = busy;
     el.submit.textContent = busy ? 'Checking…' : 'Lock in answer';
   }
 
@@ -240,6 +259,7 @@ const JACKPOT_LABEL = 'Unicorn';
     el.scoreboard.hidden = true;
     el.username.value = store.get('rb_username') || store.get('sd_username') || '';
     setMessage(el.startFeedback, '');
+    setMessage(el.roundFeedback, '');
     show('start');
   }
 
@@ -330,43 +350,135 @@ const JACKPOT_LABEL = 'Unicorn';
     }
   }
 
-  // ───────────────────────── Free play ─────────────────────────
+  // ───────────────────────── Team round ─────────────────────────
 
-  function freePlayDeck(avoidId) {
-    const allowed = state.pool.filter((q) => !state.dailyIds.includes(q.id));
-    const deck = shuffle(allowed);
-    // Don't open a new lap with the question that just closed the last one.
-    if (deck.length > 1 && deck[0].id === avoidId) deck.push(deck.shift());
-    return deck;
+  function recentIds() {
+    try {
+      const ids = JSON.parse(store.get('rb_recent'));
+      return Array.isArray(ids) ? ids : [];
+    } catch (e) { return []; }
   }
 
-  function startFree() {
-    const deck = freePlayDeck(null);
-    if (deck.length === 0) {
-      setMessage(el.startFeedback, "Free play needs more questions than today's five. Add some in Supabase.");
+  function rememberQuestion(id) {
+    const ids = recentIds().filter((other) => other !== id);
+    store.set('rb_recent', JSON.stringify([...ids, id].slice(-RECENT_LENGTH)));
+  }
+
+  // Ten random questions. Ones this phone has not had lately go first, then the longest ago.
+  function roundQuestions() {
+    const recent = recentIds();
+    const deck = shuffle(state.pool.filter((q) => !state.dailyIds.includes(q.id)));
+    deck.sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id));      // not recent = -1
+    return shuffle(deck.slice(0, ROUND_LENGTH)).map((q) => ({ id: q.id, prompt: q.prompt }));
+  }
+
+  function startRound() {
+    const questions = roundQuestions();
+    if (questions.length === 0) {
+      showStart();
+      setMessage(el.roundFeedback, 'There are no questions left outside today\'s five.');
       return;
     }
-    state.mode = 'free';
-    state.questions = deck;
+    state.mode = 'round';
+    state.questions = questions;
     state.index = 0;
     state.score = 0;
     showQuestion();
+  }
+
+  function showRoundEnd() {
+    const stored = store.get('rb_best_round');
+    const best = stored === null ? null : Number(stored) || 0;
+    if (best === null || state.score > best) store.set('rb_best_round', String(state.score));
+
+    el.scoreboard.hidden = true;
+    el.roundTitle.textContent = `You scored ${state.score} ${state.score === 1 ? 'point' : 'points'}`;
+    if (best === null) el.roundLine.textContent = 'That is the score to beat on this phone.';
+    else if (state.score > best) el.roundLine.textContent = `A new best on this phone. The old one was ${best}.`;
+    else if (state.score === best) el.roundLine.textContent = 'Exactly the same as your best on this phone.';
+    else el.roundLine.textContent = `Your best on this phone is ${best}.`;
+
+    el.recap.textContent = '';
+    for (const question of state.questions) {
+      const li = document.createElement('li');
+      const text = document.createElement('div');
+      const prompt = document.createElement('p');
+      prompt.className = 'recap__prompt';
+      prompt.textContent = noBreak(question.prompt);
+      const answer = document.createElement('p');
+      answer.className = 'recap__answer';
+      answer.textContent = question.answer || 'No answer';
+      const points = document.createElement('span');
+      points.className = 'recap__points';
+      points.textContent = question.points || 0;
+      text.append(prompt, answer);
+      li.append(text, points);
+      el.recap.append(li);
+    }
+    show('round');
+    el.roundTitle.focus({ preventScroll: true });
   }
 
   // ───────────────────────── Playing a question ─────────────────────────
 
   function showQuestion() {
     const question = currentQuestion();
-    state.wrong = question.wrong || 0;      // a resumed daily question may already have a wrong guess
+    if (state.mode === 'round') rememberQuestion(question.id);
+    question.wrong = question.wrong || 0;      // a resumed daily question may already have wrong guesses
     setBusy(false);
     el.input.value = '';
     el.input.removeAttribute('aria-invalid');
     el.prompt.textContent = noBreak(question.prompt);
-    setMessage(el.feedback, state.wrong > 0
-      ? "You already have one wrong guess here. One more and it gets away."
-      : '', state.wrong > 0 ? 'mark' : null);
     updateScoreboard();
     show('question');
+
+    if (question.wrong >= MAX_WRONG_GUESSES) {
+      setMessage(el.feedback, 'You have used both guesses on this one.', 'mark');
+      showAppeal();
+      el.flag.focus();
+      return;
+    }
+    setMessage(el.feedback, question.wrong > 0
+      ? 'You already have one wrong guess here. One more and it gets away.'
+      : '', question.wrong > 0 ? 'mark' : null);
+    showAppeal();
+    el.input.focus();
+  }
+
+  // Offers "That should count" after a wrong guess, once per question.
+  // After the second one the question pauses: the answers stay hidden until the player chooses.
+  function showAppeal() {
+    const question = currentQuestion();
+    const paused = question.wrong >= MAX_WRONG_GUESSES;
+    el.form.hidden = paused;
+    el.skip.hidden = paused;
+    el.reveal.hidden = !paused;
+    el.appeal.hidden = question.flagged || question.wrong === 0 || !question.last_wrong;
+    el.appealHint.textContent = `Sure that “${question.last_wrong}” is right? Save it to be checked and get this try back. Once per question.`;
+  }
+
+  async function flagGuess() {
+    if (state.busy) return;
+    const question = currentQuestion();
+    const guess = question.last_wrong;
+    setBusy(true);
+    const data = state.mode === 'daily'
+      ? await rpc('zoo_daily_flag', { p_username: state.username, p_token: TOKEN, p_question_id: question.id })
+      : await rpc('zoo_flag', { p_question_id: question.id, p_guess: guess });
+    setBusy(false);
+    if (!isStillOn(question)) return;
+
+    if (!data || data.status !== 'ok') {
+      setMessage(el.feedback, (data && data.message) || 'Could not save your guess, so you did not get the try back. Check your connection and press the button again.');
+      return;
+    }
+    question.flagged = true;
+    question.wrong -= 1;
+    showAppeal();
+    el.input.value = '';
+    el.input.removeAttribute('aria-invalid');
+    setMessage(el.feedback, `“${guess}” is saved for checking, and you have that try back. ${question.wrong > 0
+      ? 'One more wrong guess and it gets away.' : 'Guess again.'}`);
     el.input.focus();
   }
 
@@ -387,6 +499,7 @@ const JACKPOT_LABEL = 'Unicorn';
       ? await rpc('zoo_daily_guess', { p_username: state.username, p_token: TOKEN, p_question_id: question.id, p_guess: guess })
       : await rpc('zoo_guess', { p_question_id: question.id, p_guess: guess });
     setBusy(false);
+    if (!isStillOn(question)) return;
 
     if (!data) {
       setMessage(el.feedback, 'Your answer did not get through. Check your connection and lock it in again.');
@@ -403,12 +516,20 @@ const JACKPOT_LABEL = 'Unicorn';
   }
 
   function handleMiss(guess, data) {
-    state.wrong += 1;
-    // In the daily challenge the database keeps count; in free play the page does.
-    const gotAway = state.mode === 'daily' ? Boolean(data.out) : state.wrong >= MAX_WRONG_GUESSES;
+    const question = currentQuestion();
+    question.wrong += 1;
+    question.last_wrong = guess;
+    // In the daily challenge the database keeps count; in a team round the page does.
+    const gotAway = state.mode === 'daily' ? Boolean(data.out) : question.wrong >= MAX_WRONG_GUESSES && question.flagged;
     if (gotAway) {
       showNoScore('It got away',
-        `“${guess}” is not a valid answer either. That's a second wrong guess, so no points for this one.`, true, fetchReveal(data));
+        `“${guess}” is not a valid answer either. You are out of guesses, so no points for this one.`, true, fetchReveal(data));
+      return;
+    }
+    showAppeal();
+    if (question.wrong >= MAX_WRONG_GUESSES) {
+      setMessage(el.feedback, `“${guess}” is not a valid answer either. That was your second wrong guess.`, 'mark');
+      el.flag.focus();
       return;
     }
     el.input.setAttribute('aria-invalid', 'true');
@@ -418,20 +539,23 @@ const JACKPOT_LABEL = 'Unicorn';
     el.input.focus();
   }
 
-  async function skipQuestion() {
+  // Ends the question without points: a skip, or "Show the answers" after the second wrong guess.
+  async function giveUp(title, line, gone) {
     if (state.busy) return;
+    const question = currentQuestion();
     let data = null;
     if (state.mode === 'daily') {
       setBusy(true);
       data = await rpc('zoo_daily_guess',
-        { p_username: state.username, p_token: TOKEN, p_question_id: currentQuestion().id, p_guess: null });
+        { p_username: state.username, p_token: TOKEN, p_question_id: question.id, p_guess: null });
       setBusy(false);
+      if (!isStillOn(question)) return;
       if (!data || data.status !== 'skipped') {
-        setMessage(el.feedback, (data && data.message) || 'Could not skip. Check your connection and try again.');
+        setMessage(el.feedback, (data && data.message) || 'That did not get through. Check your connection and try again.');
         return;
       }
     }
-    showNoScore('Skipped', 'No points for this one.', false, fetchReveal(data));
+    showNoScore(title, line, gone, fetchReveal(data));
   }
 
   // Fills one of the two small tables on the result screen.
@@ -465,7 +589,7 @@ const JACKPOT_LABEL = 'Unicorn';
   }
 
   // The answers for a question the player has just missed or skipped.
-  // The daily challenge sends them along with the final guess; free play asks for them.
+  // The daily challenge sends them along with the final guess; a team round asks for them.
   function fetchReveal(data) {
     return state.mode === 'daily' ? data : rpc('zoo_reveal', { p_question_id: currentQuestion().id });
   }
@@ -473,7 +597,8 @@ const JACKPOT_LABEL = 'Unicorn';
   function showResultShell() {
     currentQuestion().done = true;
     el.resultPrompt.textContent = noBreak(currentQuestion().prompt);
-    el.next.textContent = isLastDailyQuestion() ? 'See the leaderboard' : 'Next question';
+    el.next.textContent = !isLastQuestion() ? 'Next question'
+      : state.mode === 'daily' ? 'See the leaderboard' : 'See your result';
     el.totalScore.textContent = state.score;
     show('result');
     el.next.focus({ preventScroll: true });
@@ -484,6 +609,9 @@ const JACKPOT_LABEL = 'Unicorn';
     const pct = Number(data.pick_pct);
     const points = Number(data.score);
     const jackpot = Boolean(data.is_unicorn);
+    const question = currentQuestion();
+    question.answer = data.answer;
+    question.points = points;
 
     state.score = state.mode === 'daily' ? Number(data.daily_total) : state.score + points;
 
@@ -538,21 +666,13 @@ const JACKPOT_LABEL = 'Unicorn';
   }
 
   function nextQuestion() {
-    if (state.mode === 'daily') {
-      const nextOpen = state.questions.findIndex((q, i) => i > state.index && !q.done);
-      if (nextOpen === -1) {
-        showLeaderboard();
-        return;
-      }
-      state.index = nextOpen;
-    } else {
-      state.index += 1;
-      if (state.index >= state.questions.length) {      // end of the lap: reshuffle and keep going
-        const last = state.questions[state.questions.length - 1].id;
-        state.questions = freePlayDeck(last);
-        state.index = 0;
-      }
+    const nextOpen = state.questions.findIndex((q, i) => i > state.index && !q.done);
+    if (nextOpen === -1) {
+      if (state.mode === 'daily') showLeaderboard();
+      else showRoundEnd();
+      return;
     }
+    state.index = nextOpen;
     showQuestion();
   }
 
@@ -561,8 +681,8 @@ const JACKPOT_LABEL = 'Unicorn';
   el.home.addEventListener('click', () => { if (db && state.pool.length) showStart(); });
   el.dailyForm.addEventListener('submit', startDaily);
   el.leaderboardLink.addEventListener('click', showLeaderboard);
-  el.freeStart.addEventListener('click', startFree);
-  el.boardFree.addEventListener('click', startFree);
+  for (const button of [el.roundStart, el.boardRound, el.roundAgain]) button.addEventListener('click', startRound);
+  el.roundHome.addEventListener('click', showStart);
   el.boardRefresh.addEventListener('click', showLeaderboard);
   for (const radio of document.querySelectorAll('input[name="theme"]')) {
     radio.addEventListener('change', () => applyTheme(radio.value));
@@ -570,7 +690,9 @@ const JACKPOT_LABEL = 'Unicorn';
 
   el.form.addEventListener('submit', submitGuess);
   el.input.addEventListener('input', () => el.input.removeAttribute('aria-invalid'));
-  el.skip.addEventListener('click', skipQuestion);
+  el.skip.addEventListener('click', () => giveUp('Skipped', 'No points for this one.', false));
+  el.flag.addEventListener('click', flagGuess);
+  el.reveal.addEventListener('click', () => giveUp('It got away', 'No points for this one.', true));
   el.next.addEventListener('click', nextQuestion);
   el.errorRetry.addEventListener('click', init);
 
