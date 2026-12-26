@@ -1,0 +1,11 @@
+# Dependencies & build output
+node_modules/
+dist/
+# Secrets (the Supabase *publishable* key in app.js is safe; secret/service_role keys are not)
+.env
+.env.*
+!.env.example
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

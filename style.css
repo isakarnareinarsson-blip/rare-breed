@@ -1,0 +1,657 @@
+/* Rare Breed: a snowy forest at dusk.
+   Cold blues, with fox orange kept for rarity and points. */
+
+:root {
+  --bg: #182a3a;
+  --panel: #203648;
+  --panel-focus: #2b4459;
+  --ink: #f1f5f7;
+  --ink-soft: #adc0cd;
+  --line: rgba(241, 245, 247, 0.2);
+  --accent: #ff9f5a;
+
+  --sky: #35536b;
+  --hill: #2b475d;
+  --trees: #122230;
+  --snow: #dfe8ee;
+  --print: #182a3a;
+  --print-on: #c2500f;
+
+  --condensed: 78%;
+  --radius: 12px;
+
+  color-scheme: dark;
+}
+
+/* Light mode: the same forest at noon. */
+:root[data-theme="light"] {
+  --bg: #e9f0f4;
+  --panel: #ffffff;
+  --panel-focus: #f6fafc;
+  --ink: #182a3a;
+  --ink-soft: #4c6374;
+  --line: rgba(24, 42, 58, 0.22);
+  --accent: #a8430a;
+
+  --sky: #bcd6e6;
+  --hill: #9fc0d3;
+  --trees: #2f5a58;
+  --snow: #ffffff;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+p,
+dl,
+dd,
+ol,
+figure {
+  margin: 0;
+}
+
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ---------- Layout ---------- */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 41rem);
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: 1.25rem 1.25rem 1.5rem;
+}
+
+main {
+  flex: 1;
+  padding-block: clamp(2rem, 9vh, 5rem) 2.5rem;
+}
+
+.view > * + * {
+  margin-top: 1.25rem;
+}
+
+/* ---------- Top bar ---------- */
+
+.topbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.875rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-size: 1.375rem;
+  letter-spacing: 0.01em;
+}
+
+.scoreboard {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreboard__score b {
+  color: var(--accent);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-size: 1.375rem;
+}
+
+/* ---------- Type ---------- */
+
+.headline {
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-size: clamp(2.25rem, 8.5vw, 3.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+
+.headline--answer {
+  font-size: clamp(2.75rem, 11vw, 4.5rem);
+  line-height: 0.98;
+}
+
+.headline:focus {
+  outline: none;
+}
+
+.lede {
+  max-width: 34rem;
+  color: var(--ink-soft);
+}
+
+.context {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.status {
+  color: var(--ink-soft);
+}
+
+/* ---------- Guess form ---------- */
+
+.guess {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+@media (min-width: 34rem) {
+  .guess {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+.guess__input {
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0 1rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1875rem;
+  font-weight: 500;
+}
+
+.guess__input::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.75;
+}
+
+.guess__input:focus {
+  outline: none;
+  border-color: var(--ink);
+  background: var(--panel-focus);
+}
+
+.guess__input[aria-invalid="true"] {
+  border-color: var(--accent);
+}
+
+.btn {
+  min-height: 3.5rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.btn:hover {
+  opacity: 0.88;
+}
+
+.btn--outline:hover {
+  opacity: 1;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.link-btn {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  color: var(--ink);
+}
+
+/* ---------- Wrong-guess feedback ---------- */
+
+.feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-height: 1.5em;
+  margin-top: 1rem;
+}
+
+.feedback:empty {
+  margin-top: 0;
+  min-height: 0;
+}
+
+/* An alert pair of eyes: open after one miss, shut once it has gone. */
+.mark {
+  flex: none;
+  display: inline-flex;
+  gap: 0.3rem;
+  margin-top: 0.42rem;
+}
+
+.mark::before,
+.mark::after {
+  content: "";
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.mark--large {
+  display: flex;
+  gap: 0.7rem;
+}
+
+.mark--large::before,
+.mark--large::after {
+  width: 1.8rem;
+  height: 0.3rem;
+  border-radius: 999px;
+}
+
+/* ---------- Result ---------- */
+
+.jackpot {
+  display: inline-block;
+  padding: 0.2rem 0.7rem 0.25rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+}
+
+.jackpot + .headline {
+  margin-top: 0.75rem;
+}
+
+.context + .headline,
+.context + .jackpot {
+  margin-top: 0.5rem;
+}
+
+.context + .mark--large {
+  margin-top: 1.25rem;
+}
+
+.mark--large + .headline,
+.mark--large + .jackpot + .headline {
+  margin-top: 1rem;
+}
+
+.headline + .lede {
+  margin-top: 0.75rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat dd {
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-size: clamp(2.75rem, 12vw, 4rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat dt {
+  margin-top: 0.35rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.stat--points dd {
+  color: var(--accent);
+}
+
+/* The trail: paw prints lead as far into the forest as the score goes. */
+
+.trail {
+  margin-top: 1.5rem;
+}
+
+.trail svg {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius);
+  background: var(--sky);
+}
+
+.trail__hill { fill: var(--hill); }
+.trail__trees { fill: var(--trees); }
+.trail__snow { fill: var(--snow); }
+
+.trail__print {
+  fill: var(--print);
+  opacity: 0.16;
+  transition: opacity 200ms ease, fill 200ms ease;
+}
+
+.trail__print.is-on {
+  fill: var(--print-on);
+  opacity: 1;
+}
+
+.trail__eyes {
+  fill: #ffd84d;
+  opacity: 0;
+  transition: opacity 400ms ease 1100ms;
+}
+
+.trail--found .trail__eyes {
+  opacity: 1;
+}
+
+.trail__ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+/* Rarest and most-picked answers for the question just played */
+
+.tables {
+  display: grid;
+  gap: 1.5rem 2rem;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 34rem) {
+  .tables {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.table h2 {
+  margin: 0 0 0.35rem;
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+
+.table li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.table li:last-child {
+  border-bottom: 0;
+}
+
+.table__pct {
+  flex: none;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.table li.is-yours {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.table li.is-yours .table__pct {
+  color: var(--accent);
+}
+
+#view-result .btn {
+  margin-top: 2rem;
+  width: 100%;
+}
+
+@media (min-width: 34rem) {
+  #view-result .btn {
+    width: auto;
+  }
+}
+
+/* ---------- Start screen ---------- */
+
+.modes {
+  display: grid;
+  gap: 1.75rem;
+  margin-top: 2rem;
+}
+
+.mode {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.mode h2 {
+  margin: 0 0 0.35rem;
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-size: 1.625rem;
+}
+
+.mode p {
+  max-width: 34rem;
+  color: var(--ink-soft);
+}
+
+.mode .guess {
+  margin-top: 1rem;
+}
+
+.mode .btn--outline {
+  margin-top: 1rem;
+}
+
+.mode .link-btn {
+  margin-top: 0.75rem;
+}
+
+.btn--outline {
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+}
+
+.btn--outline:hover {
+  background: var(--panel-focus);
+}
+
+.theme {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin: 2rem 0 0;
+  padding: 1.25rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.theme legend {
+  float: left;
+  padding: 0;
+  margin-right: 1.25rem;
+}
+
+.theme label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.theme input {
+  accent-color: var(--accent);
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+}
+
+/* ---------- Leaderboard ---------- */
+
+.board {
+  margin-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.board li {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr auto;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.board__rank {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.board__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.board__score {
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.board li.is-yours .board__name,
+.board li.is-yours .board__score {
+  color: var(--accent);
+}
+
+.board__empty {
+  display: block !important;
+  color: var(--ink-soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-top: 2rem;
+}
+
+/* ---------- Footnote ---------- */
+
+.footnote {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.footnote summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.footnote p {
+  max-width: 36rem;
+  margin-top: 0.6rem;
+}
+
+/* ---------- Motion preferences ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .trail__print,
+  .trail__eyes,
+  .btn {
+    transition: none;
+  }
+}
